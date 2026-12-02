@@ -1,0 +1,13 @@
+# Environnement virtuel Python
+venv/
+
+# Fichiers compilés par Python
+__pycache__/
+*.pyc
+
+# Mot de passe du courriel : JAMAIS sur GitHub
+secrets.json
+
+# Fichiers créés par le logiciel pendant qu'il tourne
+alertes/
+journal.txt
