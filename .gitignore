@@ -11,3 +11,7 @@ secrets.json
 # Fichiers créés par le logiciel pendant qu'il tourne
 alertes/
 journal.txt
+# Fichiers de tests et journaux supplémentaires
+.pytest_cache/
+journal.txt.*
+config.json
