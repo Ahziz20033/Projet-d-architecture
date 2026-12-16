@@ -5,6 +5,7 @@ from io import BytesIO
 
 import requests
 import numpy as np
+from requests.auth import HTTPDigestAuth
 
 def preparer_image(chemin):
     try:
@@ -43,18 +44,38 @@ class SourceImagesLocales:
 
 
 class CameraHTTP:
-    def __init__(self, url):
+    def __init__(self, url, utilisateur=None, mot_de_passe=None):
         self.url = url
         self.connectee = False
         self.timeout = 5
+        # Identifiants de la caméra (ex. caméra Hikvision du labo).
+        # Ils viennent de secrets.json, jamais du code.
+        self.utilisateur = utilisateur
+        self.mot_de_passe = mot_de_passe
 
     def obtenir_image(self):
         try:
-            # Envoyer une requête HTTP à la caméra
+            # Envoyer une requête HTTP à la caméra.
+            # Si la caméra demande un mot de passe, on utilise l'authentification
+            # "Digest" (celle des caméras Hikvision).
+            authentification = None
+            if self.utilisateur:
+                authentification = HTTPDigestAuth(self.utilisateur, self.mot_de_passe)
+
             reponse = requests.get(
                 self.url,
-                timeout=self.timeout
+                timeout=self.timeout,
+                auth=authentification
             )
+
+            # Certaines caméras utilisent plutôt l'authentification "Basic" :
+            # si la caméra refuse (code 401), on réessaie de cette façon.
+            if self.utilisateur and getattr(reponse, "status_code", 200) == 401:
+                reponse = requests.get(
+                    self.url,
+                    timeout=self.timeout,
+                    auth=(self.utilisateur, self.mot_de_passe)
+                )
 
             # Vérifier si la requête a réussi
             reponse.raise_for_status()

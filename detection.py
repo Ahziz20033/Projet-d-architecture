@@ -25,6 +25,9 @@ except Exception:
 N_CALME = 3
 # Vitesse d'adaptation de la référence (5 % de la nouvelle image à chaque fois)
 ALPHA = 0.05
+# Si une alerte dure plus longtemps que ça (en images), on considère que la scène
+# a vraiment changé (voiture garée, soleil qui sort) : elle devient la nouvelle référence.
+DUREE_MAX_ALERTE = 30
 # Taille d'un paquet de fils sur le GPU : 16 x 16 = 256 fils
 FILS_PAR_BLOC = (16, 16)
 
@@ -59,12 +62,14 @@ class Detecteur:
         self.reference = None                   # image de la scène normale (en float32)
         self.etat = "normal"                    # "normal" ou "alerte"
         self.images_calmes = 0                  # images de suite sous le seuil
+        self.images_en_alerte = 0               # durée de l'épisode en cours
 
     def definir_reference(self, image):
         """Garde une COPIE de l'image, en nombres à virgule (pour l'adaptation)."""
         self.reference = image.astype(np.float32)   # astype fait déjà une copie
         self.etat = "normal"
         self.images_calmes = 0
+        self.images_en_alerte = 0
 
     def gpu_disponible(self):
         return GPU_OK
@@ -102,11 +107,17 @@ class Detecteur:
                 self.etat = "normal"            # fin de l'épisode
                 self.images_calmes = 0
 
-        # 6. Référence adaptative : seulement quand tout est calme
+        # 6. Alerte trop longue : la scène a changé pour de bon -> nouvelle référence
+        if self.etat == "alerte":
+            self.images_en_alerte += 1
+            if self.images_en_alerte >= DUREE_MAX_ALERTE:
+                self.definir_reference(image)   # remet aussi l'état à "normal"
+
+        # 7. Référence adaptative : seulement quand tout est calme
         if self.etat == "normal":
             self.reference = (1 - ALPHA) * self.reference + ALPHA * image
 
-        # 7. Résultat pour le contrôleur
+        # 8. Résultat pour le contrôleur
         return {"pourcentage": pourcentage, "etat": self.etat, "nouvelle_alerte": nouvelle_alerte}
 
     # ------------------------------------------------------------------

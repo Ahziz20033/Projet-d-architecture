@@ -97,3 +97,18 @@ def test_premiere_image_sans_reference_devient_la_reference():
     resultat = detecteur.analyser(fond())
     assert resultat == {"pourcentage": 0.0, "etat": "normal", "nouvelle_alerte": False}
     assert detecteur.reference is not None
+
+
+def test_changement_permanent_devient_la_nouvelle_reference():
+    """Une voiture se gare et reste : après DUREE_MAX_ALERTE images, elle fait
+    partie du décor, et l'intrus suivant est bien détecté."""
+    from detection import DUREE_MAX_ALERTE
+    detecteur = Detecteur()
+    detecteur.definir_reference(fond())
+    voiture = avec_carre()
+    alertes = [detecteur.analyser(voiture)["nouvelle_alerte"] for _ in range(DUREE_MAX_ALERTE + 5)]
+    assert alertes.count(True) == 1
+    assert detecteur.etat == "normal"
+    intrus = voiture.copy()
+    intrus[0:80, 0:80] = 255
+    assert detecteur.analyser(intrus)["nouvelle_alerte"] is True
