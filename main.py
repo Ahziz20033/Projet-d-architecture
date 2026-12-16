@@ -21,7 +21,7 @@ from notification import NotificateurCourriel
 # Quand detection.py sera prêt, remplacer la ligne par :
 #   from detection import Detecteur
 # ----------------------------------------------------------------------
-from faux_composants import FauxDetecteur as Detecteur
+from detection import Detecteur
 
 # Pour tester sans caméra ni Internet, mettre UTILISER_FAUSSE_CAMERA = True
 UTILISER_FAUSSE_CAMERA = False
