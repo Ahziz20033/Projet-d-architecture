@@ -167,3 +167,52 @@ def test_camera_http_erreur_404(monkeypatch):
 
     assert resultat is None
     assert camera.est_connectee() is False
+
+
+def test_camera_http_avec_mot_de_passe(monkeypatch):
+    # La caméra Hikvision du labo demande un identifiant (authentification Digest)
+    contenu = Path("images_test/test.jpg").read_bytes()
+    authentifications = []
+
+    class FausseReponse:
+        status_code = 200
+        content = contenu
+
+        def raise_for_status(self):
+            pass
+
+    def fausse_requete(*args, **kwargs):
+        authentifications.append(kwargs.get("auth"))
+        return FausseReponse()
+
+    monkeypatch.setattr(requests, "get", fausse_requete)
+
+    camera = CameraHTTP("http://192.168.1.64/ISAPI/Streaming/channels/101/picture",
+                        "admin", "motdepasse")
+    assert camera.obtenir_image() is not None
+    assert isinstance(authentifications[0], requests.auth.HTTPDigestAuth)
+
+
+def test_camera_http_essaie_basic_si_digest_refuse(monkeypatch):
+    contenu = Path("images_test/test.jpg").read_bytes()
+    authentifications = []
+
+    class Refus:
+        status_code = 401
+
+    class Reponse:
+        status_code = 200
+        content = contenu
+
+        def raise_for_status(self):
+            pass
+
+    def fausse_requete(*args, **kwargs):
+        authentifications.append(kwargs.get("auth"))
+        return Refus() if len(authentifications) == 1 else Reponse()
+
+    monkeypatch.setattr(requests, "get", fausse_requete)
+
+    camera = CameraHTTP("http://192.168.1.64/image.jpg", "admin", "motdepasse")
+    assert camera.obtenir_image() is not None
+    assert authentifications[1] == ("admin", "motdepasse")      # 2e essai en Basic

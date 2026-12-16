@@ -5,6 +5,7 @@ from io import BytesIO
 
 import requests
 import numpy as np
+from requests.auth import HTTPDigestAuth
 
 def preparer_image(chemin):
     try:
@@ -43,18 +44,38 @@ class SourceImagesLocales:
 
 
 class CameraHTTP:
-    def __init__(self, url):
+    def __init__(self, url, utilisateur=None, mot_de_passe=None):
         self.url = url
         self.connectee = False
         self.timeout = 5
+        # Identifiants de la caméra (ex. caméra Hikvision du labo).
+        # Ils viennent de secrets.json, jamais du code.
+        self.utilisateur = utilisateur
+        self.mot_de_passe = mot_de_passe
 
     def obtenir_image(self):
         try:
-            # Envoyer une requête HTTP à la caméra
+            # Envoyer une requête HTTP à la caméra.
+            # Si la caméra demande un mot de passe, on utilise l'authentification
+            # "Digest" (celle des caméras Hikvision).
+            authentification = None
+            if self.utilisateur:
+                authentification = HTTPDigestAuth(self.utilisateur, self.mot_de_passe)
+
             reponse = requests.get(
                 self.url,
-                timeout=self.timeout
+                timeout=self.timeout,
+                auth=authentification
             )
+
+            # Certaines caméras utilisent plutôt l'authentification "Basic" :
+            # si la caméra refuse (code 401), on réessaie de cette façon.
+            if self.utilisateur and getattr(reponse, "status_code", 200) == 401:
+                reponse = requests.get(
+                    self.url,
+                    timeout=self.timeout,
+                    auth=(self.utilisateur, self.mot_de_passe)
+                )
 
             # Vérifier si la requête a réussi
             reponse.raise_for_status()
@@ -156,51 +177,51 @@ if __name__ == "__main__":
     print("Connectée :", camera.connectee)
     print("Timeout :", camera.timeout)
 
-print("\n=== Test 7 : Caméra inaccessible ===")
+    print("\n=== Test 7 : Caméra inaccessible ===")
 
-camera = CameraHTTP("http://127.0.0.1:8000/image.jpg")
+    camera = CameraHTTP("http://127.0.0.1:8000/image.jpg")
 
-resultat = camera.obtenir_image()
+    resultat = camera.obtenir_image()
 
-print("Résultat :", resultat)
-print("Connectée :", camera.connectee)
+    print("Résultat :", resultat)
+    print("Connectée :", camera.connectee)
 
-print("\n=== Test 8 : Acquisition HTTP ===")
+    print("\n=== Test 8 : Acquisition HTTP ===")
 
-camera = CameraHTTP(
-    "http://127.0.0.1:8000/test.jpg"
-)
+    camera = CameraHTTP(
+        "http://127.0.0.1:8000/test.jpg"
+    )
 
-resultat = camera.obtenir_image()
+    resultat = camera.obtenir_image()
 
-if resultat is not None:
-    pixels, heure = resultat
+    if resultat is not None:
+        pixels, heure = resultat
 
-    print("Dimensions :", pixels.shape)
-    print("Type :", pixels.dtype)
-    print("Heure d'acquisition :", heure)
+        print("Dimensions :", pixels.shape)
+        print("Type :", pixels.dtype)
+        print("Heure d'acquisition :", heure)
 
-print("Caméra connectée :", camera.connectee)
-
-
-print("\n=== Test 9 : Image HTTP invalide ===")
-
-camera = CameraHTTP(
-    "http://127.0.0.1:8000/Image_invalide.jpg"
-)
-
-resultat = camera.obtenir_image()
-
-print("Résultat :", resultat)
-print("Caméra connectée :", camera.connectee)
+    print("Caméra connectée :", camera.connectee)
 
 
-print("\n=== Test 10 : État de la caméra ===")
+    print("\n=== Test 9 : Image HTTP invalide ===")
 
-camera = CameraHTTP("http://127.0.0.1:8000/test.jpg")
+    camera = CameraHTTP(
+        "http://127.0.0.1:8000/Image_invalide.jpg"
+    )
 
-print("Avant acquisition :", camera.est_connectee())
+    resultat = camera.obtenir_image()
 
-camera.obtenir_image()
+    print("Résultat :", resultat)
+    print("Caméra connectée :", camera.connectee)
 
-print("Après acquisition :", camera.est_connectee())
+
+    print("\n=== Test 10 : État de la caméra ===")
+
+    camera = CameraHTTP("http://127.0.0.1:8000/test.jpg")
+
+    print("Avant acquisition :", camera.est_connectee())
+
+    camera.obtenir_image()
+
+    print("Après acquisition :", camera.est_connectee())
