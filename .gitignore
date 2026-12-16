@@ -15,3 +15,4 @@ journal.txt
 .pytest_cache/
 journal.txt.*
 config.json
+image_camera.jpg
